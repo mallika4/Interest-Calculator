@@ -1,0 +1,38 @@
+[
+    {
+        "principal": 100000.0,
+        "rate": 1.0,
+        "time": 1.0,
+        "simple_interest": 1000.0,
+        "si_amount": 101000.0,
+        "compound_interest": 1000.0,
+        "ci_amount": 101000.0
+    },
+    {
+        "principal": 1000.0,
+        "rate": 1.0,
+        "time": 1.0,
+        "simple_interest": 10.0,
+        "si_amount": 1010.0,
+        "compound_interest": 10.0,
+        "ci_amount": 1010.0
+    },
+    {
+        "principal": 11.0,
+        "rate": 1.0,
+        "time": 1.0,
+        "simple_interest": 0.11,
+        "si_amount": 11.11,
+        "compound_interest": 0.10999999999999943,
+        "ci_amount": 11.11
+    },
+    {
+        "principal": 1111.0,
+        "rate": 1.0,
+        "time": 1.0,
+        "simple_interest": 11.11,
+        "si_amount": 1122.11,
+        "compound_interest": 11.1099999999999,
+        "ci_amount": 1122.11
+    }
+]

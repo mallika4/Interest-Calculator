@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Interes Trackers — All Features</title>
+
+<!-- Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<!-- jsPDF -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+<style>
+  :root{
+    --bg1: #0f1724;
+    --bg2: #111827;
+    --card: rgba(255,255,255,0.06);
+    --glass-border: rgba(255,255,255,0.12);
+    --accent1: #ff416c;
+    --accent2: #ffb86b;
+    --accent-dark: linear-gradient(45deg,var(--accent1),var(--accent2));
+    --text: #e6eef8;
+  }
+  /* Light theme variables (will toggle) */
+  :root.light {
+    --bg1: #f0f4f9;
+    --bg2: #e8eef7;
+    --card: rgba(255,255,255,0.85);
+    --glass-border: rgba(0,0,0,0.06);
+    --text: #122034;
+  }
+
+  /* Full-screen gradient + depth */
+  body{
+    margin:0;
+    min-height:100vh;
+    font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, Arial;
+    background: radial-gradient(circle at 20% 20%, rgba(255,255,255,0.03), transparent 10%),
+                linear-gradient(120deg,var(--bg1),var(--bg2));
+    color:var(--text);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    overflow:hidden;
+  }
+
+  /* floating symbol layer */
+  .symbol{
+    position:absolute;
+    font-size:64px;
+    color: rgba(255,255,255,0.06);
+    pointer-events:none;
+    transform-origin:center;
+    filter: blur(0.2px);
+    text-shadow: 0 2px 12px rgba(0,0,0,0.35);
+    will-change: transform;
+  }
+  @keyframes floatUp {
+    0% { transform: translateY(120vh) rotate(0deg) translateZ(0px); opacity:0; }
+    10%{ opacity:0.08;}
+    50%{ opacity:0.18; }
+    100% { transform: translateY(-140vh) rotate(360deg) translateZ(200px); opacity:0; }
+  }
+
+  /* Main layout */
+  .wrap{
+    width: min(1080px, 96vw);
+    display:grid;
+    grid-template-columns: 1fr 420px;
+    gap:24px;
+    z-index:2;
+    align-items:start;
+  }
+
+  /* Left - Form & card */
+  .card{
+    background: var(--card);
+    border-radius: 16px;
+    padding: 22px;
+    border: 1px solid var(--glass-border);
+    box-shadow: 0 10px 30px rgba(2,6,23,0.6);
+    backdrop-filter: blur(10px) saturate(120%);
+  }
+
+  h1{ margin:0 0 8px 0; font-size:22px; letter-spacing:0.2px;}
+  p.lead{ margin:0 0 16px 0; opacity:0.9; font-size:13px; color:var(--text);}
+
+  label{ font-size:13px; display:block; margin-top:10px; color:var(--text); }
+  input[type="number"]{
+    width:100%; padding:12px 14px; border-radius:10px; border:1px solid rgba(0,0,0,0.12);
+    background: rgba(255,255,255,0.02); color:var(--text); font-size:15px; margin-top:6px;
+    box-sizing:border-box;
+  }
+
+  /* 3D hover button */
+  .btn-row{ display:flex; gap:10px; margin-top:14px; flex-wrap:wrap; }
+  .btn {
+    --depth: 10px;
+    padding:12px 16px;
+    border-radius:12px;
+    border:none;
+    cursor:pointer;
+    font-weight:600;
+    color:#fff;
+    background: var(--accent-dark);
+    transform: perspective(600px) translateZ(0);
+    transition: transform .18s cubic-bezier(.2,.9,.3,1), box-shadow .18s;
+    box-shadow: 0 8px 20px rgba(0,0,0,0.35), 0 4px 8px rgba(0,0,0,0.2);
+  }
+  .btn:active{ transform: translateY(2px) scale(.998); }
+  .btn3d{
+    position:relative;
+  }
+  .btn3d:hover{
+    transform: translateY(-6px) rotateX(8deg) scale(1.02);
+    box-shadow: 0 18px 40px rgba(0,0,0,0.45);
+  }
+
+  .small {
+    background: rgba(255,255,255,0.06);
+    color:var(--text);
+    font-weight:600;
+    border:1px solid rgba(255,255,255,0.06);
+  }
+
+  /* Right column: results + chart */
+  .panel {
+    display:flex;
+    flex-direction:column;
+    gap:14px;
+  }
+
+  .result-box{
+    padding:14px; border-radius:12px; background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+    border:1px solid rgba(255,255,255,0.04);
+  }
+  .result-row{ display:flex; justify-content:space-between; gap:12px; align-items:center; }
+  .result-value{ font-weight:700; font-size:18px; }
+
+  /* history table */
+  .history{
+    width:100%; overflow:auto;
+    max-height:240px;
+    padding:10px;
+    border-radius:10px;
+    background: rgba(255,255,255,0.02);
+    border:1px solid rgba(255,255,255,0.03);
+  }
+  table{ width:100%; border-collapse:collapse; font-size:13px; color:var(--text); }
+  th,td{ padding:8px 6px; text-align:left; border-bottom:1px dashed rgba(255,255,255,0.03); }
+  .muted{ opacity:0.7; font-size:12px; }
+
+  /* responsive */
+  @media (max-width:960px){
+    .wrap{ grid-template-columns: 1fr; padding-bottom:60px;}
+    .panel{ order:2; }
+  }
+
+  /* utility */
+  .row{ display:flex; gap:10px; align-items:center; justify-content:space-between; }
+  .flex{ display:flex; gap:10px; align-items:center; }
+  .tiny{ font-size:12px; opacity:0.8; }
+
+  /* theme toggle */
+  .toggle{
+    display:inline-flex; align-items:center; gap:10px; cursor:pointer; user-select:none;
+    padding:6px 8px; border-radius:999px; background:rgba(255,255,255,0.03);
+    border:1px solid rgba(255,255,255,0.03);
+  }
+
+  /* footer small */
+  .foot { font-size:12px; opacity:0.8; margin-top:8px; }
+</style>
+</head>
+
+<body>
+  <!-- Floating math symbols (will be positioned by JS) -->
+  <div class="symbol">+</div>
+  <div class="symbol">−</div>
+  <div class="symbol">×</div>
+  <div class="symbol">÷</div>
+  <div class="symbol">π</div>
+  <div class="symbol">%</div>
+  <div class="symbol">Σ</div>
+
+  <div class="wrap">
+    <!-- LEFT: Input -->
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <div>
+          <h1>Interest Tracker</h1>
+          <p class="lead">Calculate Simple & Compound Interest, view history, download results, and visualize growth.</p>
+        </div>
+
+        <div style="text-align:right">
+          <div class="toggle" id="themeToggle" title="Toggle theme">🌙 <span class="tiny" id="themeLabel">Dark</span></div>
+          <div style="height:6px"></div>
+          <div class="tiny muted">Local-only app • No backend</div>
+        </div>
+      </div>
+
+      <label>Principal (₹)</label>
+      <input id="principal" type="number" placeholder="e.g. 10000" min="0" step="any">
+
+      <label>Annual Rate (%)</label>
+      <input id="rate" type="number" placeholder="e.g. 7.5" min="0" step="any">
+
+      <label>Time (Years)</label>
+      <input id="time" type="number" placeholder="e.g. 3" min="0" step="any">
+
+      <div class="btn-row">
+        <button id="calcBtn" class="btn btn3d" title="Calculate">Calculate</button>
+        <button id="clearInputs" class="btn small" title="Clear inputs">Clear</button>
+      </div>
+
+      <div style="display:flex;gap:10px;margin-top:10px;flex-wrap:wrap;">
+        <button id="downloadPdf" class="btn small">Download PDF</button>
+        <button id="downloadCsv" class="btn small">Download CSV</button>
+        <button id="playSoundBtn" class="btn small">Play Click Sound</button>
+      </div>
+
+      <div class="foot muted">Tip: Results saved locally in your browser. Clear history to remove.</div>
+    </div>
+
+    <!-- RIGHT: Results + chart + history -->
+    <div class="panel">
+      <div class="result-box card">
+        <div class="result-row">
+          <div>
+            <div class="muted">Simple Interest</div>
+            <div class="result-value" id="siVal">₹0.00</div>
+          </div>
+          <div>
+            <div class="muted">Amount (SI)</div>
+            <div class="result-value" id="siAmt">₹0.00</div>
+          </div>
+        </div>
+
+        <div style="height:12px"></div>
+
+        <div class="result-row">
+          <div>
+            <div class="muted">Compound Interest</div>
+            <div class="result-value" id="ciVal">₹0.00</div>
+          </div>
+          <div>
+            <div class="muted">Amount (CI)</div>
+            <div class="result-value" id="ciAmt">₹0.00</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="result-box card">
+        <canvas id="growthChart" height="160"></canvas>
+      </div>
+
+      <div class="card history">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <strong>History</strong>
+          <div style="display:flex;gap:8px;">
+            <button id="deleteLast" class="btn small">Delete Last</button>
+            <button id="clearHistory" class="btn small">Clear All</button>
+          </div>
+        </div>
+
+        <div id="historyTableWrap">
+          <table id="historyTable">
+            <thead>
+              <tr><th>Time</th><th>P</th><th>R</th><th>T</th><th>SI</th><th>CI</th><th></th></tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+/* ---------------------------
+   Utilities & core functions
+   --------------------------- */
+
+const formatMoney = v => '₹' + Number(v).toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2});
+const lsKey = 'interest_history_v1';
+let history = JSON.parse(localStorage.getItem(lsKey) || '[]');
+
+/* Calculation functions (same logic as your python) */
+function calculateSI(P,R,T){
+  const si = (P * R * T) / 100;
+  const amount = P + si;
+  return {si, amount};
+}
+function calculateCI(P,R,T){
+  const amount = P * Math.pow((1 + R/100), T);
+  const ci = amount - P;
+  return {ci, amount};
+}
+
+/* Save & render history */
+function saveEntry(entry){
+  history.push(entry);
+  localStorage.setItem(lsKey, JSON.stringify(history));
+  renderHistory();
+}
+function deleteLastEntry(){
+  if(history.length>0){
+    history.pop();
+    localStorage.setItem(lsKey, JSON.stringify(history));
+    renderHistory();
+  }
+}
+function clearAllHistory(){
+  history = [];
+  localStorage.removeItem(lsKey);
+  renderHistory();
+}
+function renderHistory(){
+  const tbody = document.querySelector('#historyTable tbody');
+  tbody.innerHTML = '';
+  if(history.length===0){
+    tbody.innerHTML = '<tr><td colspan="7" class="muted">No history yet</td></tr>';
+    return;
+  }
+  history.slice().reverse().forEach((h, idx)=>{
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td class="tiny">${new Date(h.when).toLocaleString()}</td>
+                    <td>${Number(h.principal).toLocaleString()}</td>
+                    <td>${h.rate}%</td>
+                    <td>${h.time}y</td>
+                    <td>${formatMoney(h.simple_interest)}</td>
+                    <td>${formatMoney(h.compound_interest)}</td>
+                    <td><button class="btn small" data-id="${history.length-1-idx}">Delete</button></td>`;
+    tbody.appendChild(tr);
+  });
+  // per-row delete handlers
+  tbody.querySelectorAll('button').forEach(btn=>{
+    btn.addEventListener('click', e=>{
+      const id = Number(btn.getAttribute('data-id'));
+      if(!isNaN(id)){
+        history.splice(id,1);
+        localStorage.setItem(lsKey, JSON.stringify(history));
+        renderHistory();
+      }
+    });
+  });
+}
+
+/* Chart: compound growth across years */
+let chart = null;
+function drawChart(P, R, T){
+  const labels = [];
+  const data = [];
+  for(let y=0; y<=T; y++){
+    labels.push(String(y));
+    const amt = P * Math.pow((1 + R/100), y);
+    data.push(Number(amt.toFixed(2)));
+  }
+  const ctx = document.getElementById('growthChart').getContext('2d');
+  if(chart) chart.destroy();
+  chart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [{
+        label: 'Compound Amount (₹)',
+        data,
+        fill: true,
+        tension:0.3,
+        borderWidth:2,
+        pointRadius:3,
+        backgroundColor: 'rgba(255,190,100,0.12)',
+        borderColor: 'rgba(255,142,80,0.98)'
+      }]
+    },
+    options:{
+      responsive:true,
+      scales:{
+        x:{ title:{display:true,text:'Years'} },
+        y:{ title:{display:true,text:'Amount (₹)'} }
+      },
+      plugins:{ legend:{ display:false } }
+    }
+  });
+}
+
+/* Download CSV & PDF */
+function downloadCSV(){
+  if(history.length===0){ alert('No history to download'); return; }
+  const rows = [['when','principal','rate','time','simple_interest','si_amount','compound_interest','ci_amount']];
+  history.forEach(h=>{
+    rows.push([new Date(h.when).toISOString(), h.principal, h.rate, h.time, h.simple_interest.toFixed(2), h.si_amount.toFixed(2), h.compound_interest.toFixed(2), h.ci_amount.toFixed(2)]);
+  });
+  const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n');
+  const blob = new Blob([csv], {type:'text/csv;charset=utf-8;'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'interest_history.csv'; document.body.appendChild(a); a.click(); a.remove();
+  URL.revokeObjectURL(url);
+}
+
+async function downloadPDF(){
+  // Use jsPDF to create a simple PDF of last result
+  if(history.length===0){ alert('No history to export'); return; }
+  const last = history[history.length-1];
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF();
+  doc.setFontSize(14);
+  doc.text('Interest Calculation Result', 14, 20);
+  doc.setFontSize(11);
+  doc.text(`Time: ${new Date(last.when).toLocaleString()}`, 14, 30);
+  doc.text(`Principal: ₹${Number(last.principal).toLocaleString()}`, 14, 40);
+  doc.text(`Rate: ${last.rate}%`, 14, 48);
+  doc.text(`Time (years): ${last.time}`, 14, 56);
+  doc.text(`Simple Interest: ₹${last.simple_interest.toFixed(2)}`, 14, 70);
+  doc.text(`Amount (SI): ₹${last.si_amount.toFixed(2)}`, 14, 78);
+  doc.text(`Compound Interest: ₹${last.compound_interest.toFixed(2)}`, 14, 90);
+  doc.text(`Amount (CI): ₹${last.ci_amount.toFixed(2)}`, 14, 98);
+  doc.save('interest_result.pdf');
+}
+
+/* Click sound using WebAudio */
+let audioCtx = null;
+function playClickSound(){
+  try{
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const o = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    o.type = 'sine';
+    o.frequency.value = 600;
+    g.gain.value = 0.0001;
+    o.connect(g); g.connect(audioCtx.destination);
+    const now = audioCtx.currentTime;
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.exponentialRampToValueAtTime(0.15, now + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.12);
+    o.start(now);
+    o.stop(now + 0.15);
+  }catch(e){
+    console.warn('Sound not available', e);
+  }
+}
+
+/* ---------------------------
+   DOM Logic & event handlers
+   --------------------------- */
+document.addEventListener('DOMContentLoaded', ()=>{
+  // position floating symbols randomly and animate
+  document.querySelectorAll('.symbol').forEach((el,i)=>{
+    el.style.left = (5 + Math.random()*90) + 'vw';
+    el.style.fontSize = (30 + Math.random()*90) + 'px';
+    const dur = 18 + Math.random()*14;
+    el.style.animation = `floatUp ${dur}s linear ${Math.random()*-dur}s infinite`;
+  });
+
+  // elements
+  const P_i = document.getElementById('principal');
+  const R_i = document.getElementById('rate');
+  const T_i = document.getElementById('time');
+  const calcBtn = document.getElementById('calcBtn');
+  const clearInputs = document.getElementById('clearInputs');
+  const siVal = document.getElementById('siVal');
+  const siAmt = document.getElementById('siAmt');
+  const ciVal = document.getElementById('ciVal');
+  const ciAmt = document.getElementById('ciAmt');
+
+  const downloadPdfBtn = document.getElementById('downloadPdf');
+  const downloadCsvBtn = document.getElementById('downloadCsv');
+  const deleteLastBtn = document.getElementById('deleteLast');
+  const clearHistoryBtn = document.getElementById('clearHistory');
+  const playSoundBtn = document.getElementById('playSoundBtn');
+
+  // initial render
+  renderHistory();
+
+  // calculate handler
+  calcBtn.addEventListener('click', (ev)=>{
+    ev.preventDefault();
+    const P = Number(P_i.value || 0);
+    const R = Number(R_i.value || 0);
+    const T = Number(T_i.value || 0);
+    if(P<=0 || R<0 || T<=0){
+      alert('Enter valid Principal (>0), Rate (>=0) and Time (>0).');
+      return;
+    }
+    // play sound
+    playClickSound();
+
+    const {si, amount: si_amount} = calculateSI(P,R,T);
+    const {ci, amount: ci_amount} = calculateCI(P,R,T);
+
+    // show values
+    siVal.innerText = formatMoney(si);
+    siAmt.innerText = formatMoney(si_amount);
+    ciVal.innerText = formatMoney(ci);
+    ciAmt.innerText = formatMoney(ci_amount);
+
+    // draw chart
+    drawChart(P,R,T);
+
+    // save history entry
+    const entry = {
+      when: Date.now(),
+      principal: P,
+      rate: R,
+      time: T,
+      simple_interest: Number(si.toFixed(2)),
+      si_amount: Number(si_amount.toFixed(2)),
+      compound_interest: Number(ci.toFixed(2)),
+      ci_amount: Number(ci_amount.toFixed(2))
+    };
+    saveEntry(entry);
+  });
+
+  clearInputs.addEventListener('click', (e)=>{
+    e.preventDefault();
+    P_i.value=''; R_i.value=''; T_i.value='';
+  });
+
+  downloadCsvBtn.addEventListener('click', (e)=>{
+    e.preventDefault();
+    downloadCSV();
+    playClickSound();
+  });
+
+  downloadPdfBtn.addEventListener('click', (e)=>{
+    e.preventDefault();
+    downloadPDF();
+    playClickSound();
+  });
+
+  deleteLastBtn.addEventListener('click', (e)=>{
+    e.preventDefault();
+    deleteLastEntry();
+    playClickSound();
+  });
+
+  clearHistoryBtn.addEventListener('click', (e)=>{
+    e.preventDefault();
+    if(confirm('Clear all history?')){ clearAllHistory(); playClickSound(); }
+  });
+
+  playSoundBtn.addEventListener('click', (e)=>{
+    e.preventDefault();
+    playClickSound();
+  });
+
+  // theme toggle
+  const themeToggle = document.getElementById('themeToggle');
+  const themeLabel = document.getElementById('themeLabel');
+  function setThemeLight(isLight){
+    if(isLight){
+      document.documentElement.classList.add('light');
+      themeLabel.innerText = 'Light';
+    } else {
+      document.documentElement.classList.remove('light');
+      themeLabel.innerText = 'Dark';
+    }
+    localStorage.setItem('interest_theme_light', isLight ? '1' : '0');
+  }
+  // initial theme from storage
+  setThemeLight(localStorage.getItem('interest_theme_light') === '1');
+  themeToggle.addEventListener('click', ()=> setThemeLight(!(document.documentElement.classList.contains('light'))));
+
+  // keyboard: Enter on time triggers calc
+  T_i.addEventListener('keydown', (ev)=>{ if(ev.key === 'Enter'){ calcBtn.click(); } });
+});
+</script>
+</body>
+</html>
